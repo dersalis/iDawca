@@ -1,7 +1,7 @@
 import Foundation
 
 /// Błędy transportu i protokołu, bez przechowywania treści odpowiedzi.
-enum NetworkError: LocalizedError, Equatable, Sendable {
+nonisolated enum NetworkError: LocalizedError, Equatable, Sendable {
     case invalidResponse
     case invalidContentType
     case encodingFailed

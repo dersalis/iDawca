@@ -1,7 +1,7 @@
 import Foundation
 
 /// Odpowiedź API po poprawnym logowaniu.
-struct LoginResponse: Decodable, Sendable {
+nonisolated struct LoginResponse: Decodable, Sendable {
     let username: String
     let token: String
     let roles: [String]

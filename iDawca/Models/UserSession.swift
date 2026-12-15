@@ -1,7 +1,7 @@
 import Foundation
 
 /// Lokalna reprezentacja sesji. Nie zawiera hasła użytkownika.
-struct UserSession: Codable, Sendable {
+nonisolated struct UserSession: Codable, Sendable {
     let username: String
     let token: String
     let roles: [String]

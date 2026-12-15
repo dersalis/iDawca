@@ -1,7 +1,7 @@
 import Foundation
 
 /// Błędy domenowe. Mapowanie odpowiedzi HTTP nastąpi w warstwie sieciowej.
-enum AuthenticationError: LocalizedError, Equatable, Sendable {
+nonisolated enum AuthenticationError: LocalizedError, Equatable, Sendable {
     case missingCredentials
     case invalidCredentials
     case invalidResponse

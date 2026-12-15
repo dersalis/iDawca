@@ -1,7 +1,7 @@
 import Foundation
 
 /// Wyłącznie potwierdzone endpointy portalu eDawca.
-enum EDawcaEndpoint: Sendable {
+nonisolated enum EDawcaEndpoint: Sendable {
     case login
 
     var url: URL {
