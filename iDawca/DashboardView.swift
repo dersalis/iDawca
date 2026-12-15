@@ -62,17 +62,18 @@ struct DashboardData {
 
 private enum DashboardStyle {
     static let accent = Color(red: 1, green: 69.0 / 255, blue: 58.0 / 255)
-    static let orange = Color(uiColor: .systemOrange)
-    static let yellow = Color(uiColor: .systemYellow)
     static let background = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark ? .black : .systemGroupedBackground
     })
     static let card = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark ? UIColor(red: 28.0 / 255, green: 28.0 / 255, blue: 30.0 / 255, alpha: 1) : .secondarySystemGroupedBackground
     })
-    static let radius: CGFloat = 20
+    static let radius: CGFloat = 22
     static let padding: CGFloat = 16
     static let spacing: CGFloat = 10
+
+    // Wspólny nagłówek kafelków, inspirowany widokiem statystyk.
+    static let cardTitleFont: Font = .subheadline.weight(.medium)
     static let locale = Locale(identifier: "pl_PL")
 
     static func number(_ value: Double, digits: Int = 2) -> String {
@@ -156,7 +157,7 @@ struct DashboardHeader: View {
             Image(systemName: "drop")
                 .foregroundStyle(DashboardStyle.accent)
                 .accessibilityHidden(true)
-            Text("eDawca").font(.title2.weight(.semibold))
+            Text("iDawca").font(.title2.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             Button(action: onOpenDonorCard) {
@@ -194,10 +195,10 @@ struct NextDonationCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Kolejna możliwa donacja", systemImage: "calendar.badge.clock")
-                .font(.headline.weight(.medium))
+                .font(DashboardStyle.cardTitleFont)
                 .foregroundStyle(DashboardStyle.accent)
             Text(DashboardStyle.date(data.nextDonationDate, pattern: "d MMMM yyyy"))
-                .font(.largeTitle.weight(.semibold))
+                .font(.largeTitle.weight(.regular))
                 .fixedSize(horizontal: false, vertical: true)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
@@ -224,7 +225,7 @@ struct NextDonationCard: View {
 
     private var remaining: some View {
         Text(DashboardStyle.dayLabel(data.remainingDays))
-            .font(.title.weight(.semibold))
+            .font(.title.weight(.regular))
             .foregroundStyle(DashboardStyle.accent)
             .accessibilityLabel("Pozostało \(DashboardStyle.dayLabel(data.remainingDays))")
     }
@@ -275,17 +276,19 @@ struct MetricCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Image(systemName: symbol)
-                .font(.body.weight(.medium))
-                .foregroundStyle(tint)
-                .accessibilityHidden(true)
-            Text(title)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 2)
+        VStack(alignment: .leading, spacing: 8) {
+            // Ikona i podpis tworzą jeden kolorowy nagłówek, jak w ekranie wzorcowym.
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: symbol)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(DashboardStyle.cardTitleFont)
+            .foregroundStyle(tint)
+            Spacer(minLength: 8)
             valueText
-                .font(.largeTitle.weight(.semibold))
+                .font(.largeTitle.weight(.regular))
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.65)
                 .monospacedDigit()
@@ -301,7 +304,7 @@ struct MetricCard: View {
 
     private var valueText: Text {
         if let unit {
-            return Text("\(value) \(Text(unit).font(.subheadline.weight(.medium)))")
+            return Text("\(value) \(Text(unit).font(.subheadline.weight(.regular)).foregroundColor(.secondary))")
         }
         return Text(value)
     }
@@ -328,7 +331,7 @@ struct VisitCountCard: View {
     let data: DashboardData
     var body: some View {
         MetricCard(title: "Wizyty", value: DashboardStyle.number(Double(data.visitCount), digits: 0),
-                   symbol: "calendar", tint: DashboardStyle.orange)
+                   symbol: "calendar", tint: DashboardStyle.accent)
     }
 }
 
@@ -337,7 +340,7 @@ struct AwardProgressCard: View {
     var body: some View {
         MetricCard(title: "Do \(DashboardStyle.number(data.awardThresholdLiters)) litrów",
                    value: DashboardStyle.number(data.awardProgress * 100) + "%",
-                   symbol: "medal", tint: DashboardStyle.yellow)
+                   symbol: "medal", tint: DashboardStyle.accent)
     }
 }
 
@@ -353,7 +356,9 @@ struct DonorCardShortcut: View {
                     .foregroundStyle(DashboardStyle.accent)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Legitymacja HDK").font(.headline.weight(.medium))
+                    Text("Legitymacja HDK")
+                        .font(DashboardStyle.cardTitleFont)
+                        .foregroundStyle(DashboardStyle.accent)
                     Text("Twój dokument krwiodawcy")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
