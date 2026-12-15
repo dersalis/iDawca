@@ -134,6 +134,33 @@ struct AuthenticationTests {
         #expect(storage.saved == nil)
     }
 
+    @Test func expiredRememberedSessionIsDeleted() throws {
+        let storage = MemorySessionStorage()
+        let previous = try loggedIn(storage)
+        let value = try #require(previous.session)
+        let manager = SessionManager(testStorage: storage)
+        manager.restoreSessionIfNeeded(at: value.expirationDate)
+        #expect(manager.state == .sessionExpired)
+        #expect(manager.session == nil)
+        #expect(storage.saved == nil)
+        #expect(!manager.requiresServerValidation)
+        #expect(manager.validationContext() == nil)
+    }
+
+    @Test func expiryWhileAwaitingValidation() throws {
+        let storage = MemorySessionStorage()
+        let previous = try loggedIn(storage)
+        let value = try #require(previous.session)
+        let manager = SessionManager(testStorage: storage)
+        manager.restoreSessionIfNeeded()
+        let id = try #require(manager.validationContext()?.sessionID)
+        manager.expireSessionIfNeeded(at: value.expirationDate)
+        manager.markServerValidated(ifMatching: id)
+        #expect(manager.state == .sessionExpired)
+        #expect(manager.session == nil)
+        #expect(storage.saved == nil)
+    }
+
     @Test func lateLoginAfterLogout() throws {
         let storage = MemorySessionStorage()
         let manager = SessionManager(testStorage: storage)

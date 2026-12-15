@@ -34,13 +34,17 @@ final class SessionManager {
     }
 
     /// Jednorazowe przywrócenie sesji przy starcie aplikacji.
-    /// Na tym etapie sprawdzamy tylko lokalną ważność tokenu.
-    /// Nie jest to potwierdzenie autoryzacji przez serwer.
-    func restoreSessionIfNeeded() {
+    /// Lokalna kontrola daty poprzedza potwierdzenie przez serwer.
+    func restoreSessionIfNeeded(at date: Date = .now) {
         guard state == .checkingSession, session == nil else { return }
         do {
-            guard let saved = try loadRememberedSession(), !saved.isExpired() else {
+            guard let saved = try loadRememberedSession() else {
                 state = .unauthenticated
+                return
+            }
+            // Wygasła sesja nie może pozostać w Keychain ani trafić do walidacji HTTP.
+            guard !saved.isExpired(at: date) else {
+                invalidateSession()
                 return
             }
             session = saved
