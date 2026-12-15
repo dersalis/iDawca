@@ -1,0 +1,104 @@
+import Foundation
+import Observation
+
+/// Jedno źródło prawdy o sesji i stanie autoryzacji aplikacji.
+/// Na tym etapie sesja istnieje wyłącznie w pamięci.
+@MainActor
+@Observable
+final class SessionManager {
+    private(set) var state: AuthenticationState = .unauthenticated
+    private(set) var session: UserSession?
+    private(set) var errorMessage: String?
+    private(set) var rememberSessionRequested = false
+    private(set) var sessionID: UUID?
+
+    @ObservationIgnored private var activeAttempt: UUID?
+
+    /// Rozpoczyna pojedynczą próbę logowania.
+    func beginLogin() -> UUID? {
+        guard state == .unauthenticated || state == .sessionExpired else { return nil }
+        clearSession()
+        errorMessage = nil
+        let attempt = UUID()
+        activeAttempt = attempt
+        state = .authenticating
+        return attempt
+    }
+
+    /// Ignoruje spóźnione odpowiedzi po wylogowaniu lub anulowaniu próby.
+    func completeLogin(_ newSession: UserSession, rememberSession: Bool, attempt: UUID) {
+        guard activeAttempt == attempt, state == .authenticating else { return }
+        activeAttempt = nil
+        guard !newSession.isExpired() else {
+            invalidateSession()
+            return
+        }
+        session = newSession
+        sessionID = UUID()
+        rememberSessionRequested = rememberSession
+        errorMessage = nil
+        state = .authenticated
+    }
+
+    func failLogin(_ error: AuthenticationError, attempt: UUID) {
+        guard activeAttempt == attempt else { return }
+        activeAttempt = nil
+        clearSession()
+        errorMessage = error.errorDescription
+        state = error == .sessionExpired ? .sessionExpired : .unauthenticated
+    }
+
+    func cancelLogin(attempt: UUID) {
+        guard activeAttempt == attempt else { return }
+        logout()
+    }
+
+    /// Sprawdza lokalną datę ważności, bez komunikacji z serwerem.
+    func expireSessionIfNeeded(at date: Date = .now) {
+        guard let session, session.isExpired(at: date) else { return }
+        invalidateSession()
+    }
+
+    /// Zwraca token i identyfikator sesji dla przyszłych usług API.
+    /// Identyfikator pozwala odrzucić spóźniony błąd HTTP 401 starej sesji.
+    func authorizationContext() throws -> SessionAuthorizationContext {
+        expireSessionIfNeeded()
+        guard state == .authenticated, let session, let sessionID else {
+            throw AuthenticationError.sessionExpired
+        }
+        return SessionAuthorizationContext(token: session.token, sessionID: sessionID)
+    }
+
+    /// Wywoływać po potwierdzonym HTTP 401 dla chronionego zasobu, nie dla logowania.
+    func invalidateSession(ifMatching id: UUID) {
+        guard sessionID == id else { return }
+        invalidateSession()
+    }
+
+    /// Wylogowanie lokalne; endpoint wylogowania portalu nie jest jeszcze znany.
+    func logout() {
+        activeAttempt = nil
+        clearSession()
+        errorMessage = nil
+        state = .unauthenticated
+    }
+
+    private func invalidateSession() {
+        activeAttempt = nil
+        clearSession()
+        errorMessage = AuthenticationError.sessionExpired.errorDescription
+        state = .sessionExpired
+    }
+
+    private func clearSession() {
+        session = nil
+        sessionID = nil
+        rememberSessionRequested = false
+    }
+}
+
+/// Dane potrzebne do autoryzacji jednego żądania. Nie zapisywać ani nie logować.
+nonisolated struct SessionAuthorizationContext: Sendable {
+    let token: String
+    let sessionID: UUID
+}
