@@ -1,0 +1,116 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// Klient HTTP portalu. Nie zarządza sesją użytkownika ani interfejsem.
+actor EDawcaClient {
+    private let session: URLSession
+
+    /// Własna sesja bez trwałych cookies, pamięci podręcznej i poświadczeń.
+    init() {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.urlCredentialStorage = nil
+        configuration.timeoutIntervalForRequest = 30
+        configuration.timeoutIntervalForResource = 60
+        session = URLSession(
+            configuration: configuration,
+            delegate: EDawcaRedirectDelegate(),
+            delegateQueue: nil
+        )
+    }
+
+    /// Wysyła dane logowania; odpowiedź nie jest jeszcze zapisywana lokalnie.
+    func login(_ credentials: LoginRequest) async throws -> LoginResponse {
+        var request = makeRequest(for: .login)
+        do {
+            request.httpBody = try JSONEncoder().encode(credentials)
+        } catch {
+            throw NetworkError.encodingFailed
+        }
+        return try await perform(request, as: LoginResponse.self)
+    }
+
+    private func makeRequest(for endpoint: EDawcaEndpoint) -> URLRequest {
+        var request = URLRequest(url: endpoint.url)
+        request.httpMethod = endpoint.method
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("pl-PL", forHTTPHeaderField: "Accept-Language")
+        return request
+    }
+
+    /// Wspólna obsługa transportu, kodów HTTP i dekodowania JSON.
+    private func perform<Response: Decodable & Sendable>(
+        _ request: URLRequest,
+        as type: Response.Type
+    ) async throws -> Response {
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError {
+            if Task.isCancelled || error.code == .cancelled {
+                throw CancellationError()
+            }
+            switch error.code {
+            case .notConnectedToInternet, .networkConnectionLost,
+                 .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
+                throw NetworkError.noConnection
+            case .timedOut:
+                throw NetworkError.timeout
+            case .secureConnectionFailed, .serverCertificateHasBadDate,
+                 .serverCertificateUntrusted, .serverCertificateHasUnknownRoot,
+                 .serverCertificateNotYetValid, .clientCertificateRejected,
+                 .clientCertificateRequired, .appTransportSecurityRequiresSecureConnection:
+                throw NetworkError.secureConnectionFailed
+            default:
+                throw NetworkError.transportFailure
+            }
+        } catch {
+            throw NetworkError.transportFailure
+        }
+        try Task.checkCancellation()
+        guard let http = response as? HTTPURLResponse else {
+            throw NetworkError.invalidResponse
+        }
+        guard !(300...399).contains(http.statusCode) else {
+            throw NetworkError.redirectRejected
+        }
+        guard (200...299).contains(http.statusCode) else {
+            throw NetworkError.httpStatus(http.statusCode)
+        }
+        guard let mime = http.mimeType?.lowercased(),
+              mime == "application/json" || mime.hasSuffix("+json") else {
+            throw NetworkError.invalidContentType
+        }
+        do {
+            return try JSONDecoder().decode(type, from: data)
+        } catch {
+            throw NetworkError.decodingFailed
+        }
+    }
+
+    deinit {
+        session.invalidateAndCancel()
+    }
+}
+
+/// Blokuje przekierowania, aby dane logowania nie trafiły pod inny adres.
+private final class EDawcaRedirectDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}
