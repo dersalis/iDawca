@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// Jedno źródło prawdy o sesji i stanie autoryzacji aplikacji.
-/// Na tym etapie sesja istnieje wyłącznie w pamięci.
+/// Opcjonalnie zapisuje sesję w systemowym Keychain.
 @MainActor
 @Observable
 final class SessionManager {
@@ -13,11 +13,25 @@ final class SessionManager {
     private(set) var sessionID: UUID?
 
     @ObservationIgnored private var activeAttempt: UUID?
+    @ObservationIgnored private let keychain = KeychainService()
+
+    /// Przygotowanie do etapu przywracania sesji; nie odblokowuje Dashboardu.
+    func loadRememberedSession() throws -> UserSession? {
+        try keychain.load()
+    }
 
     /// Rozpoczyna pojedynczą próbę logowania.
     func beginLogin() -> UUID? {
         guard state == .unauthenticated || state == .sessionExpired else { return nil }
         clearSession()
+        // Przed nową autoryzacją usuwamy poprzedni zapis, również gdy
+        // użytkownik zmienił konto lub wyłączył zapamiętywanie.
+        do {
+            try keychain.delete()
+        } catch {
+            errorMessage = AuthenticationError.secureStorageFailed.errorDescription
+            return nil
+        }
         errorMessage = nil
         let attempt = UUID()
         activeAttempt = attempt
@@ -31,6 +45,18 @@ final class SessionManager {
         activeAttempt = nil
         guard !newSession.isExpired() else {
             invalidateSession()
+            return
+        }
+        do {
+            if rememberSession {
+                try keychain.save(newSession)
+            } else {
+                try keychain.delete()
+            }
+        } catch {
+            clearSession()
+            state = .unauthenticated
+            errorMessage = AuthenticationError.secureStorageFailed.errorDescription
             return
         }
         session = newSession
@@ -79,15 +105,25 @@ final class SessionManager {
     func logout() {
         activeAttempt = nil
         clearSession()
-        errorMessage = nil
         state = .unauthenticated
+        do {
+            try keychain.delete()
+            errorMessage = nil
+        } catch {
+            errorMessage = AuthenticationError.secureStorageFailed.errorDescription
+        }
     }
 
     private func invalidateSession() {
         activeAttempt = nil
         clearSession()
-        errorMessage = AuthenticationError.sessionExpired.errorDescription
         state = .sessionExpired
+        do {
+            try keychain.delete()
+            errorMessage = AuthenticationError.sessionExpired.errorDescription
+        } catch {
+            errorMessage = AuthenticationError.secureStorageFailed.errorDescription
+        }
     }
 
     private func clearSession() {
