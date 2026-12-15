@@ -10,6 +10,7 @@ nonisolated enum NetworkError: LocalizedError, Equatable, Sendable {
     case timeout
     case secureConnectionFailed
     case redirectRejected
+    case loginBadCredentials
     case httpStatus(Int)
     case transportFailure
 
@@ -22,6 +23,7 @@ nonisolated enum NetworkError: LocalizedError, Equatable, Sendable {
         case .timeout: "Przekroczono czas oczekiwania na odpowiedź portalu."
         case .secureConnectionFailed: "Nie udało się ustanowić bezpiecznego połączenia."
         case .redirectRejected: "Portal zwrócił nieoczekiwane przekierowanie."
+        case .loginBadCredentials: "Nieprawidłowy login lub hasło."
         case .httpStatus(let code): "Portal zwrócił błąd HTTP (\(code))."
         case .transportFailure: "Wystąpił błąd komunikacji z portalem."
         }

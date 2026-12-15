@@ -5,6 +5,7 @@ import Foundation
 struct ContentView: View {
     @State private var loginModel = LoginViewModel()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var validationRetry = 0
 
     // Arkusz zamyka się wyłącznie po zmianie stanu autoryzacji.
     private var showLogin: Binding<Bool> {
@@ -21,11 +22,17 @@ struct ContentView: View {
             } else if loginModel.state == .checkingSession {
                 VStack(spacing: 16) {
                     if loginModel.sessionManager.requiresServerValidation {
-                        Text("Wymagane potwierdzenie sesji")
+                        Text("Potwierdzanie sesji")
                             .font(.headline)
-                        Text("\(loginModel.errorMessage ?? "Weryfikacja zapisanej sesji przez portal nie jest jeszcze skonfigurowana.")")
+                        Text(loginModel.errorMessage ?? "Sprawdzanie sesji w portalu eDawca…")
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
+                        if loginModel.errorMessage != nil {
+                            Button("Spróbuj ponownie") { validationRetry += 1 }
+                                .buttonStyle(.bordered)
+                        } else {
+                            ProgressView()
+                        }
                         Button("Zaloguj się ponownie") { loginModel.logout() }
                             .buttonStyle(.borderedProminent)
                     } else {
@@ -69,6 +76,18 @@ struct ContentView: View {
                 loginModel.expireSessionIfNeeded()
             }
         }
+        // Jedno zadanie weryfikacji dla aktualnej sesji i próby ponowienia.
+        .task(id: ValidationTaskID(sessionID: loginModel.sessionManager.sessionID,
+                                   retry: validationRetry)) {
+            guard loginModel.sessionManager.requiresServerValidation,
+                  let endpoint = ProtectedEndpoint.sessionValidation else { return }
+            do {
+                try await AuthorizedClient(manager: loginModel.sessionManager)
+                    .validate(endpoint, as: HelloResponse.self) { _ in true }
+            } catch {
+                // AuthorizedClient obsługuje błędy i zmianę stanu sesji.
+            }
+        }
         // Kontrola lokalnego czasu wygaśnięcia także podczas korzystania z aplikacji.
         .task(id: loginModel.session?.expirationDate) {
             while !Task.isCancelled, let session = loginModel.session {
@@ -82,4 +101,9 @@ struct ContentView: View {
             }
         }
     }
+}
+
+private struct ValidationTaskID: Equatable {
+    let sessionID: UUID?
+    let retry: Int
 }

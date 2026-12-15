@@ -1,6 +1,6 @@
 import Foundation
 
-/// Konfiguracja chronionego endpointu. Uzupełnić dopiero po analizie nagłówków portalu.
+/// Konfiguracja chronionych endpointów potwierdzonych w portalu.
 nonisolated struct ProtectedEndpoint: Sendable {
     enum Authorization: Sendable {
         case bearer
@@ -10,8 +10,9 @@ nonisolated struct ProtectedEndpoint: Sendable {
     let path: String
     let authorization: Authorization
 
-    // Brak potwierdzonego adresu i nagłówka: domyślnie nie wysyłamy tokenu.
-    static let sessionValidation: ProtectedEndpoint? = nil
+    // Potwierdzony adres i nagłówek Bearer.
+    static let hello = ProtectedEndpoint(path: "/api/hello", authorization: .bearer)
+    static let sessionValidation: ProtectedEndpoint? = hello
 
     var url: URL? {
         guard path.hasPrefix("/api/"), !path.contains("?"), !path.contains("#"),

@@ -36,9 +36,11 @@ actor AuthenticationService {
         }
     }
 
-    /// Mapowanie wstępne: rzeczywiste kody błędów portalu wymagają weryfikacji.
+    /// Mapowanie potwierdzonego błędu logowania oraz standardowych kodów HTTP.
     private func mapNetworkError(_ error: NetworkError) -> AuthenticationError {
         switch error {
+        case .loginBadCredentials:
+            return .invalidCredentials
         case .noConnection:
             return .noConnection
         case .timeout:

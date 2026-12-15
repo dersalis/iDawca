@@ -15,7 +15,18 @@ final class SessionManager {
     private(set) var requiresServerValidation = false
 
     @ObservationIgnored private var activeAttempt: UUID?
-    @ObservationIgnored private let keychain = KeychainService()
+    @ObservationIgnored private let keychain: any SessionStorage
+
+    init() {
+        self.keychain = KeychainService()
+    }
+
+    #if DEBUG
+    /// Izolowany magazyn testowy, bez dostępu do rzeczywistego Keychain.
+    init(testStorage: any SessionStorage) {
+        self.keychain = testStorage
+    }
+    #endif
 
     /// Przygotowanie do etapu przywracania sesji; nie odblokowuje Dashboardu.
     func loadRememberedSession() throws -> UserSession? {

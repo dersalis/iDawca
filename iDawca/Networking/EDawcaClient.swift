@@ -6,9 +6,11 @@ import FoundationNetworking
 /// Klient HTTP portalu. Nie zarządza sesją użytkownika ani interfejsem.
 actor EDawcaClient {
     private let session: URLSession
+    private let testTransport: (@Sendable (URLRequest) async throws -> (Data, URLResponse))?
 
     /// Własna sesja bez trwałych cookies, pamięci podręcznej i poświadczeń.
     init() {
+        self.testTransport = nil
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
@@ -24,6 +26,14 @@ actor EDawcaClient {
         )
     }
 
+    #if DEBUG
+    /// Transport zastępczy wyłącznie do testów; nie wykonuje żądań sieciowych.
+    init(testTransport: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse)) {
+        self.testTransport = testTransport
+        session = URLSession(configuration: .ephemeral)
+    }
+    #endif
+
     /// Wysyła dane logowania; odpowiedź nie jest jeszcze zapisywana lokalnie.
     func login(_ credentials: LoginRequest) async throws -> LoginResponse {
         var request = makeRequest(for: .login)
@@ -32,7 +42,7 @@ actor EDawcaClient {
         } catch {
             throw NetworkError.encodingFailed
         }
-        return try await perform(request, as: LoginResponse.self)
+        return try await perform(request, as: LoginResponse.self, isLogin: true)
     }
 
     /// Pobiera JSON z potwierdzonego chronionego endpointu, bez przekierowań.
@@ -73,12 +83,17 @@ actor EDawcaClient {
     /// Wspólna obsługa transportu, kodów HTTP i dekodowania JSON.
     private func perform<Response: Decodable & Sendable>(
         _ request: URLRequest,
-        as type: Response.Type
+        as type: Response.Type,
+        isLogin: Bool = false
     ) async throws -> Response {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
+            if let testTransport {
+                (data, response) = try await testTransport(request)
+            } else {
+                (data, response) = try await session.data(for: request)
+            }
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as URLError {
@@ -110,6 +125,15 @@ actor EDawcaClient {
             throw NetworkError.redirectRejected
         }
         guard (200...299).contains(http.statusCode) else {
+            // Portal zwraca HTTP 500 dla błędnego hasła. Rozpoznajemy
+            // wyłącznie potwierdzony komunikat, tylko dla operacji logowania.
+            if isLogin, http.statusCode == 500,
+               let mime = http.mimeType?.lowercased(),
+               mime == "application/json" || mime.hasSuffix("+json"),
+               let error = try? JSONDecoder().decode(APIErrorResponse.self, from: data),
+               error.message == "Bad credentials" {
+                throw NetworkError.loginBadCredentials
+            }
             throw NetworkError.httpStatus(http.statusCode)
         }
         guard let mime = http.mimeType?.lowercased(),
