@@ -78,6 +78,12 @@ final class SessionManager {
         return SessionAuthorizationContext(token: session.token, sessionID: sessionID)
     }
 
+    /// Czyści komunikat przed ponowną próbą weryfikacji.
+    func beginValidation(ifMatching id: UUID) {
+        guard state == .checkingSession, requiresServerValidation, sessionID == id else { return }
+        errorMessage = nil
+    }
+
     /// Błąd przejściowy nie usuwa zapamiętanej sesji ani nie odblokowuje danych.
     func validationFailed(_ message: String, ifMatching id: UUID) {
         guard state == .checkingSession, sessionID == id else { return }

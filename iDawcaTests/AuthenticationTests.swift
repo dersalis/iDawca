@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Testing
 @testable import iDawca
 
@@ -238,6 +241,46 @@ struct AuthenticationTests {
             #expect(manager.state == .checkingSession)
             #expect(storage.saved != nil)
         }
+    }
+
+    @Test func retryClearsValidationError() throws {
+        let storage = MemorySessionStorage()
+        _ = try loggedIn(storage)
+        let manager = SessionManager(testStorage: storage)
+        manager.restoreSessionIfNeeded()
+        let id = try #require(manager.validationContext()?.sessionID)
+        manager.validationFailed("Błąd testowy", ifMatching: id)
+        #expect(manager.errorMessage != nil)
+        manager.beginValidation(ifMatching: id)
+        #expect(manager.errorMessage == nil)
+        #expect(manager.state == .checkingSession)
+    }
+
+    @Test func staleUnauthorizedDoesNotInvalidateNewSession() async throws {
+        let storage = MemorySessionStorage()
+        let manager = try loggedIn(storage)
+        let oldID = manager.sessionID
+        let client = EDawcaClient(testTransport: { request in
+            await MainActor.run {
+                manager.logout()
+                if let attempt = manager.beginLogin(),
+                   let newSession = try? UserSession(response: LoginResponse(
+                    username: "new", token: "new-token", roles: ["ROLE_USER"],
+                    expired: Int64(Date().addingTimeInterval(3600).timeIntervalSince1970 * 1000))) {
+                    manager.completeLogin(newSession, rememberSession: true, attempt: attempt)
+                }
+            }
+            let response = try #require(HTTPURLResponse(url: request.url!, statusCode: 401, httpVersion: nil, headerFields: nil))
+            return (Data(), response)
+        })
+        let authorized = AuthorizedClient(manager: manager, client: client)
+        await #expect(throws: CancellationError.self) {
+            try await authorized.get(.hello, as: HelloResponse.self)
+        }
+        #expect(manager.state == .authenticated)
+        #expect(manager.sessionID != oldID)
+        #expect(manager.session?.token == "new-token")
+        #expect(storage.saved?.token == "new-token")
     }
 
     @Test func confirmedEndpointConfiguration() {
