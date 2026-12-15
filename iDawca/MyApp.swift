@@ -1,10 +1,10 @@
 import SwiftUI
 
-@main struct MyApp: App {
+@main
+struct iDawcaApp: App {
     var body: some Scene {
         WindowGroup {
-//            ContentView()
-            DashboardView()
+            ContentView()
         }
     }
 }

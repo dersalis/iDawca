@@ -61,13 +61,11 @@ struct DashboardData {
 // MARK: - Wspólny styl i formatowanie
 
 private enum DashboardStyle {
-    static let accent = Color(red: 1, green: 69.0 / 255, blue: 58.0 / 255)
-    static let background = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark ? .black : .systemGroupedBackground
-    })
-    static let card = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 28.0 / 255, green: 28.0 / 255, blue: 30.0 / 255, alpha: 1) : .secondarySystemGroupedBackground
-    })
+    // Kolor akcentu pochodzi z zasobów aplikacji (Assets.xcassets/AccentColor).
+    static let accent = Color("AccentColor")
+    // Natywne kolory iOS automatycznie reagują na zmianę wyglądu systemu.
+    static let background = Color(uiColor: .systemGroupedBackground)
+    static let card = Color(uiColor: .secondarySystemGroupedBackground)
     static let radius: CGFloat = 22
     static let padding: CGFloat = 16
     static let spacing: CGFloat = 10
@@ -418,3 +416,4 @@ struct DataFreshnessView: View {
 #Preview("Legitymacja HDK") {
     DonorCardShortcut().padding().background(DashboardStyle.background)
 }
+
