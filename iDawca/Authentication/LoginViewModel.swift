@@ -54,6 +54,10 @@ final class LoginViewModel {
 
     @ObservationIgnored private var currentAttempt: UUID?
 
+    func restoreSessionIfNeeded() {
+        sessionManager.restoreSessionIfNeeded()
+    }
+
     func expireSessionIfNeeded() {
         sessionManager.expireSessionIfNeeded()
     }

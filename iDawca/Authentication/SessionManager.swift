@@ -6,11 +6,13 @@ import Observation
 @MainActor
 @Observable
 final class SessionManager {
-    private(set) var state: AuthenticationState = .unauthenticated
+    private(set) var state: AuthenticationState = .checkingSession
     private(set) var session: UserSession?
     private(set) var errorMessage: String?
     private(set) var rememberSessionRequested = false
     private(set) var sessionID: UUID?
+    // Przywrócony token wymaga potwierdzenia przez chroniony endpoint.
+    private(set) var requiresServerValidation = false
 
     @ObservationIgnored private var activeAttempt: UUID?
     @ObservationIgnored private let keychain = KeychainService()
@@ -18,6 +20,53 @@ final class SessionManager {
     /// Przygotowanie do etapu przywracania sesji; nie odblokowuje Dashboardu.
     func loadRememberedSession() throws -> UserSession? {
         try keychain.load()
+    }
+
+    /// Jednorazowe przywrócenie sesji przy starcie aplikacji.
+    /// Na tym etapie sprawdzamy tylko lokalną ważność tokenu.
+    /// Nie jest to potwierdzenie autoryzacji przez serwer.
+    func restoreSessionIfNeeded() {
+        guard state == .checkingSession, session == nil else { return }
+        do {
+            guard let saved = try loadRememberedSession(), !saved.isExpired() else {
+                state = .unauthenticated
+                return
+            }
+            session = saved
+            sessionID = UUID()
+            rememberSessionRequested = true
+            requiresServerValidation = true
+            errorMessage = nil
+            // Dostęp pozostaje zablokowany do potwierdzenia przez serwer.
+            state = .checkingSession
+        } catch {
+            clearSession()
+            errorMessage = AuthenticationError.secureStorageFailed.errorDescription
+            state = .unauthenticated
+        }
+    }
+
+    /// Wywołać dopiero po potwierdzeniu sesji przez chroniony endpoint.
+    func markServerValidated(ifMatching id: UUID) {
+        expireSessionIfNeeded()
+        guard state == .checkingSession, sessionID == id else { return }
+        requiresServerValidation = false
+        errorMessage = nil
+        state = .authenticated
+    }
+
+    /// Kontekst wyłącznie do sprawdzenia przywróconej sesji.
+    func validationContext() -> SessionAuthorizationContext? {
+        expireSessionIfNeeded()
+        guard state == .checkingSession, requiresServerValidation,
+              let session, let sessionID else { return nil }
+        return SessionAuthorizationContext(token: session.token, sessionID: sessionID)
+    }
+
+    /// Błąd przejściowy nie usuwa zapamiętanej sesji ani nie odblokowuje danych.
+    func validationFailed(_ message: String, ifMatching id: UUID) {
+        guard state == .checkingSession, sessionID == id else { return }
+        errorMessage = message
     }
 
     /// Rozpoczyna pojedynczą próbę logowania.
@@ -89,7 +138,7 @@ final class SessionManager {
     /// Identyfikator pozwala odrzucić spóźniony błąd HTTP 401 starej sesji.
     func authorizationContext() throws -> SessionAuthorizationContext {
         expireSessionIfNeeded()
-        guard state == .authenticated, let session, let sessionID else {
+        guard state == .authenticated, !requiresServerValidation, let session, let sessionID else {
             throw AuthenticationError.sessionExpired
         }
         return SessionAuthorizationContext(token: session.token, sessionID: sessionID)
@@ -130,6 +179,7 @@ final class SessionManager {
         session = nil
         sessionID = nil
         rememberSessionRequested = false
+        requiresServerValidation = false
     }
 }
 

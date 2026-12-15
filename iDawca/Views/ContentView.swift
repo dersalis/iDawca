@@ -9,7 +9,7 @@ struct ContentView: View {
     // Arkusz zamyka się wyłącznie po zmianie stanu autoryzacji.
     private var showLogin: Binding<Bool> {
         Binding(
-            get: { !loginModel.state.allowsDashboardAccess },
+            get: { loginModel.state != .checkingSession && !loginModel.state.allowsDashboardAccess },
             set: { _ in }
         )
     }
@@ -18,6 +18,23 @@ struct ContentView: View {
         ZStack {
             if loginModel.state.allowsDashboardAccess {
                 DashboardView()
+            } else if loginModel.state == .checkingSession {
+                VStack(spacing: 16) {
+                    if loginModel.sessionManager.requiresServerValidation {
+                        Text("Wymagane potwierdzenie sesji")
+                            .font(.headline)
+                        Text("\(loginModel.errorMessage ?? "Weryfikacja zapisanej sesji przez portal nie jest jeszcze skonfigurowana.")")
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                        Button("Zaloguj się ponownie") { loginModel.logout() }
+                            .buttonStyle(.borderedProminent)
+                    } else {
+                        ProgressView("Sprawdzanie sesji…")
+                    }
+                }
+                .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(uiColor: .systemBackground))
             } else {
                 // Nie tworzymy widoku z danymi dawcy przed autoryzacją.
                 Color(uiColor: .systemBackground)
@@ -41,8 +58,14 @@ struct ContentView: View {
             .presentationDragIndicator(.hidden)
             .interactiveDismissDisabled(true)
         }
+        .task {
+            if scenePhase == .active {
+                loginModel.restoreSessionIfNeeded()
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                loginModel.restoreSessionIfNeeded()
                 loginModel.expireSessionIfNeeded()
             }
         }

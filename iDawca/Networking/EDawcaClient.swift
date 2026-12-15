@@ -35,6 +35,32 @@ actor EDawcaClient {
         return try await perform(request, as: LoginResponse.self)
     }
 
+    /// Pobiera JSON z potwierdzonego chronionego endpointu, bez przekierowań.
+    func authorizedGET<Response: Decodable & Sendable>(
+        _ endpoint: ProtectedEndpoint, token: String, as type: Response.Type
+    ) async throws -> Response {
+        guard let url = endpoint.url, !token.isEmpty,
+              !token.contains("\r"), !token.contains("\n") else {
+            throw NetworkError.invalidResponse
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        switch endpoint.authorization {
+        case .bearer:
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        case let .header(name, prefix):
+            guard !name.isEmpty, name.utf8.allSatisfy({ byte in
+                (65...90).contains(byte) || (97...122).contains(byte) ||
+                (48...57).contains(byte) || byte == 45
+            }), !prefix.contains("\r"), !prefix.contains("\n") else {
+                throw NetworkError.invalidResponse
+            }
+            request.setValue(prefix + token, forHTTPHeaderField: name)
+        }
+        return try await perform(request, as: type)
+    }
+
     private func makeRequest(for endpoint: EDawcaEndpoint) -> URLRequest {
         var request = URLRequest(url: endpoint.url)
         request.httpMethod = endpoint.method
