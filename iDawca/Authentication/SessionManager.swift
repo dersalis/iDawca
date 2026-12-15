@@ -18,7 +18,7 @@ final class SessionManager {
     @ObservationIgnored private let keychain: any SessionStorage
 
     init() {
-        self.keychain = KeychainService()
+        self.keychain = GuardedSessionStorage(storage: KeychainService(), defaults: .standard)
     }
 
     #if DEBUG

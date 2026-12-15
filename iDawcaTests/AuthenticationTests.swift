@@ -10,12 +10,17 @@ import Testing
 private final class MemorySessionStorage: SessionStorage {
     var saved: UserSession?
     var failSave = false
+    var failDelete = false
+    var loadCount = 0
     func save(_ session: UserSession) throws {
         if failSave { throw AuthenticationError.secureStorageFailed }
         saved = session
     }
-    func load() throws -> UserSession? { saved }
-    func delete() throws { saved = nil }
+    func load() throws -> UserSession? { loadCount += 1; return saved }
+    func delete() throws {
+        if failDelete { throw AuthenticationError.secureStorageFailed }
+        saved = nil
+    }
 }
 
 nonisolated private struct TestPayload: Codable, Sendable {
@@ -286,5 +291,54 @@ struct AuthenticationTests {
     @Test func confirmedEndpointConfiguration() {
         #expect(ProtectedEndpoint.sessionValidation?.url?.absoluteString == "https://edawca.rckik.poznan.pl/api/hello")
         #expect(ProtectedEndpoint(path: "/api/../login", authorization: .bearer).url == nil)
+    }
+    @Test func failedLogoutCannotRestoreOldToken() throws {
+        let suite = "iDawcaTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let raw = MemorySessionStorage()
+        let guarded = GuardedSessionStorage(storage: raw, defaults: defaults)
+        let manager = SessionManager(testStorage: guarded)
+        manager.restoreSessionIfNeeded()
+        let attempt = try #require(manager.beginLogin())
+        manager.completeLogin(try session(), rememberSession: true, attempt: attempt)
+        #expect(manager.state == .authenticated)
+        raw.failDelete = true
+        manager.logout()
+        #expect(manager.state == .unauthenticated)
+        #expect(manager.session == nil)
+        #expect(raw.saved != nil)
+        let count = raw.loadCount
+        let reopened = try #require(UserDefaults(suiteName: suite))
+        let restarted = SessionManager(testStorage: GuardedSessionStorage(storage: raw, defaults: reopened))
+        restarted.restoreSessionIfNeeded()
+        #expect(restarted.state == .unauthenticated)
+        #expect(restarted.session == nil)
+        #expect(raw.loadCount == count)
+        raw.failDelete = false
+        let clean = SessionManager(testStorage: GuardedSessionStorage(storage: raw, defaults: reopened))
+        clean.restoreSessionIfNeeded()
+        #expect(clean.state == .unauthenticated)
+        #expect(raw.saved == nil)
+        let next = try #require(clean.beginLogin())
+        clean.completeLogin(try session(), rememberSession: true, attempt: next)
+        let restored = SessionManager(testStorage: GuardedSessionStorage(storage: raw, defaults: reopened))
+        restored.restoreSessionIfNeeded()
+        #expect(restored.requiresServerValidation)
+    }
+
+    @Test func failedSaveDoesNotUnlockRestoration() throws {
+        let suite = "iDawcaTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let raw = MemorySessionStorage()
+        let guarded = GuardedSessionStorage(storage: raw, defaults: defaults)
+        try guarded.save(session())
+        raw.failSave = true
+        #expect(throws: AuthenticationError.secureStorageFailed) { try guarded.save(session()) }
+        let count = raw.loadCount
+        #expect(try guarded.load() == nil)
+        #expect(raw.loadCount == count)
+        #expect(raw.saved == nil)
     }
 }
