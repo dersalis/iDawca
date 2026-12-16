@@ -98,43 +98,18 @@ private struct LoginHeader: View {
     @ScaledMetric(relativeTo: .largeTitle) private var logoSize = 92.0
     var body: some View {
         VStack(spacing: 12) {
-            BloodDropLogo().frame(width: logoSize * 0.8, height: logoSize)
-            Text("eDawca").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+            Image("Logo")
+                .renderingMode(.original)
+                .resizable()
+                .scaledToFit()
+                .frame(width: logoSize, height: logoSize)
+                .accessibilityHidden(true)
+                .padding(.bottom, -6)
+            Text("iDawca").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
             Text("Twoje krwiodawstwo").font(.subheadline).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
         .multilineTextAlignment(.center)
-    }
-}
-
-private struct BloodDropShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        var p = Path()
-        p.move(to: CGPoint(x: w * 0.5, y: 0))
-        p.addCurve(to: CGPoint(x: w, y: h * 0.65), control1: CGPoint(x: w * 0.65, y: h * 0.22), control2: CGPoint(x: w, y: h * 0.47))
-        p.addCurve(to: CGPoint(x: w * 0.5, y: h), control1: CGPoint(x: w, y: h * 0.85), control2: CGPoint(x: w * 0.78, y: h))
-        p.addCurve(to: CGPoint(x: 0, y: h * 0.65), control1: CGPoint(x: w * 0.22, y: h), control2: CGPoint(x: 0, y: h * 0.85))
-        p.addCurve(to: CGPoint(x: w * 0.5, y: 0), control1: CGPoint(x: 0, y: h * 0.47), control2: CGPoint(x: w * 0.35, y: h * 0.22))
-        p.closeSubpath()
-        return p
-    }
-}
-
-private struct BloodDropLogo: View {
-    var body: some View {
-        BloodDropShape()
-            .fill(LinearGradient(colors: [Color(red: 0.98, green: 0.28, blue: 0.36), Color(red: 0.72, green: 0.07, blue: 0.18)], startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay {
-                GeometryReader { g in
-                    Path { p in
-                        let w = g.size.width, h = g.size.height
-                        p.move(to: CGPoint(x: w * 0.23, y: h * 0.46))
-                        p.addQuadCurve(to: CGPoint(x: w * 0.32, y: h * 0.80), control: CGPoint(x: w * 0.10, y: h * 0.69))
-                    }.stroke(.white.opacity(0.35), style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                }
-            }
-            .accessibilityHidden(true)
     }
 }
 
@@ -177,20 +152,27 @@ private struct LoginPasswordField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Hasło").font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
-            HStack(spacing: 4) {
-                Group {
-                    if isPasswordVisible { TextField("Wprowadź hasło", text: $password) }
-                    else { SecureField("Wprowadź hasło", text: $password) }
-                }
-                .textContentType(.password).autocorrectionDisabled()
-                .textInputAutocapitalization(.never).submitLabel(.go)
-                .accessibilityLabel("Hasło").modifier(LoginFieldStyle())
+            Group {
+                if isPasswordVisible { TextField("Wprowadź hasło", text: $password) }
+                else { SecureField("Wprowadź hasło", text: $password) }
+            }
+            .textContentType(.password).autocorrectionDisabled()
+            .textInputAutocapitalization(.never).submitLabel(.go)
+            .accessibilityLabel("Hasło")
+            // Rezerwujemy miejsce na ikonę wewnątrz pola, aby tekst nie nachodził na przycisk.
+            .padding(.trailing, 44)
+            .frame(maxWidth: .infinity)
+            .modifier(LoginFieldStyle())
+            .overlay(alignment: .trailing) {
                 Button { isPasswordVisible.toggle() } label: {
                     Image(systemName: isPasswordVisible ? "eye.slash" : "eye")
-                        .foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(isPasswordVisible ? "Ukryj hasło" : "Pokaż hasło")
+                .padding(.trailing, 4)
             }
         }
     }
