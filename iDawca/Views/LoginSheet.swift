@@ -3,7 +3,6 @@ import UIKit
 
 // MARK: - Arkusz logowania
 struct LoginSheet: View {
-    @Environment(\.openURL) private var openURL
     @State private var username: String
     @State private var password: String
     @State private var rememberSession = true
@@ -52,14 +51,6 @@ struct LoginSheet: View {
                         LoginButton(isLoading: isLoading, isEnabled: canSubmit, action: submit)
                     }
                     .disabled(isLoading || submissionPending)
-                    Button("Nie pamiętasz hasła?") {
-                        if let url = URL(string: "https://edawca.rckik.poznan.pl/login") { openURL(url) }
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(minHeight: 44)
-                    Divider()
-                    FaceIDSection()
                     Spacer(minLength: 0)
                     LoginFooter()
                 }
@@ -207,16 +198,6 @@ private struct LoginButton: View {
         }
         .buttonStyle(.plain).disabled(!isEnabled)
         .accessibilityLabel(isLoading ? "Logowanie w toku" : "Zaloguj się")
-    }
-}
-
-private struct FaceIDSection: View {
-    var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "faceid").font(.largeTitle).foregroundStyle(Color.accentColor).accessibilityHidden(true)
-            Text("Face ID").font(.headline)
-            Text("Szybki dostęp po pierwszym zalogowaniu").font(.subheadline).foregroundStyle(.secondary)
-        }.multilineTextAlignment(.center).frame(maxWidth: .infinity)
     }
 }
 
