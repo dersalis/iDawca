@@ -98,10 +98,7 @@ private struct LoginHeader: View {
     @ScaledMetric(relativeTo: .largeTitle) private var logoSize = 92.0
     var body: some View {
         VStack(spacing: 12) {
-            Image("Logo")
-                .renderingMode(.original)
-                .resizable()
-                .scaledToFit()
+            LiquidBloodLogo()
                 .frame(width: logoSize, height: logoSize)
                 .accessibilityHidden(true)
                 .padding(.bottom, -6)

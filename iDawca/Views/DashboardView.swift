@@ -162,11 +162,15 @@ struct DashboardView: View {
 
 struct DashboardHeader: View {
     var onOpenDonorCard: () -> Void = {}
+    @ScaledMetric(relativeTo: .title2) private var logoSize: CGFloat = 30.8
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "drop")
-                .foregroundStyle(DashboardStyle.accent)
+        HStack(spacing: 7) {
+            Image("Logo")
+                .renderingMode(.original)
+                .resizable()
+                .scaledToFit()
+                .frame(width: logoSize, height: logoSize)
                 .accessibilityHidden(true)
             Text("iDawca").font(.title2.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
