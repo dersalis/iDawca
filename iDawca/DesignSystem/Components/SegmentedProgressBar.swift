@@ -23,15 +23,23 @@ struct SegmentedProgressBar: View {
         Canvas { context, size in
             let count = max(1, min(segments, min(200, Int(size.width / 3))))
             let step = size.width / CGFloat(count)
-            let width = min(2, step * 0.45)
+            let width = min(2, step * 0.50)
             let completed = Int((fraction * Double(count)).rounded(.down))
             for i in 0..<count {
                 let height: CGFloat = i.isMultiple(of: max(1, majorEvery)) ? 22 : 14
                 let rect = CGRect(x: (CGFloat(i) + 0.5) * step - width / 2,
                                   y: (size.height - height) / 2, width: width, height: height)
                 let path = Path(roundedRect: rect, cornerRadius: width / 2)
-                let color = i < completed ? Color("ProgressActive") : Color("ProgressInactive")
-                context.fill(path, with: .color(color))
+                if i < completed {
+                    context.fill(path, with: .color(Color("ProgressActive")))
+                } else {
+                    // Zachowujemy kolor skali z Assets i wzmacniamy kontrast
+                    // neutralnym kolorem tekstu, niezależnie od refleksu szkła.
+                    context.fill(path, with: .color(Color("ProgressInactive")))
+                    context.fill(path, with: .color(
+                        Color("TextPrimary").opacity(contrast == .increased ? 0.65 : 0.36)
+                    ))
+                }
                 if contrast == .increased && i < completed {
                     context.stroke(path, with: .color(Color("TextPrimary")), lineWidth: 0.5)
                 }
@@ -51,4 +59,22 @@ struct SegmentedProgressBar: View {
 
 #Preview("Progress") {
     SegmentedProgressBar(progress: 0.65, showsIndicator: true).padding()
+}
+
+#Preview("Oczekiwanie — ciemny") {
+    AtmosphericGlassCard {
+        SegmentedProgressBar(progress: 1.0 / 56, showsIndicator: true)
+    }
+    .padding(AppSpacing.screen)
+    .background { AtmosphericBackground() }
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Oczekiwanie — jasny") {
+    AtmosphericGlassCard {
+        SegmentedProgressBar(progress: 1.0 / 56, showsIndicator: true)
+    }
+    .padding(AppSpacing.screen)
+    .background { AtmosphericBackground() }
+    .preferredColorScheme(.light)
 }

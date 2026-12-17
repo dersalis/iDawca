@@ -87,13 +87,15 @@ struct DashboardView: View {
     var onOpenDonorCard: () -> Void = {}
     var onOpenVisits: () -> Void = {}
     var onOpenAwards: () -> Void = {}
+    var onOpenProfile: () -> Void = {}
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showDonorCard = false
+    @State private var metricsGridSize: CGSize = .zero
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AppSpacing.medium) {
-                DashboardHeader(onOpenDonorCard: presentDonorCard)
+                DashboardHeader(onOpenProfile: onOpenProfile)
                 DashboardGreeting(name: data.vocativeName)
                 NextDonationCard(data: data)
                 metrics
@@ -105,11 +107,14 @@ struct DashboardView: View {
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
         }
+        .foregroundStyle(Color("TextPrimary"))
+        .tint(Color("AccentColor"))
         .background { AtmosphericBackground(showsAccentGlow: false) }
         .sheet(isPresented: $showDonorCard) {
             DonorCardSheet(data: data.donorCard, bloodType: data.bloodType)
                 .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
                 .presentationDragIndicator(.visible)
+                .atmosphericSheet()
         }
     }
 
@@ -132,13 +137,22 @@ struct DashboardView: View {
                 .buttonStyle(.plain)
                 .accessibilityHint("Otwiera odznaczenia")
         }
+        // Jedno źródło światła dla siatki dwukolumnowej. Przy dużym tekście
+        // kafelki jednokolumnowe zachowują standardowe oświetlenie.
+        .environment(\.atmosphericGridSize, dynamicTypeSize.isAccessibilitySize ? nil : metricsGridSize)
+        .coordinateSpace(name: AtmosphericGridLighting.coordinateSpace)
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { size in
+            metricsGridSize = size
+        }
     }
 }
 
 // MARK: - Nagłówek i powitanie
 
 struct DashboardHeader: View {
-    var onOpenDonorCard: () -> Void = {}
+    var onOpenProfile: () -> Void = {}
     @ScaledMetric(relativeTo: .title2) private var logoSize: CGFloat = 30.8
 
     var body: some View {
@@ -153,14 +167,17 @@ struct DashboardHeader: View {
                 .foregroundStyle(Color("TextPrimary"))
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: AppSpacing.small)
-            Button(action: onOpenDonorCard) {
-                Image(systemName: "creditcard")
-                    .font(.title3.weight(.medium))
+            // Skrót do istniejącej zakładki Profil.
+            Button(action: onOpenProfile) {
+                Image(systemName: "person.crop.circle")
+                    .font(.title2.weight(.regular))
+                    .foregroundStyle(Color("TextPrimary"))
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Otwórz legitymację HDK")
+            .accessibilityLabel("Profil")
+            .accessibilityHint("Otwiera zakładkę Profil")
         }
         .font(.title2)
     }
@@ -189,7 +206,8 @@ struct NextDonationCard: View {
     var body: some View {
         AtmosphericGlassCard(cornerRadius: AppTheme.cardRadius, padding: AppSpacing.card) {
             VStack(alignment: .leading, spacing: AppSpacing.medium) {
-                CardHeader(title: "Kolejna możliwa donacja", icon: "calendar.badge.clock")
+                CardHeader(title: "Kolejna możliwa donacja", icon: "calendar.badge.clock",
+                           tint: Color("AccentColor"))
                 Text(DashboardFormatting.date(data.nextDonationDate, pattern: "d MMMM yyyy"))
                     .font(AppTypography.metric(size: 30))
                     .foregroundStyle(Color("TextPrimary"))
@@ -240,7 +258,7 @@ struct TotalBloodCard: View {
     let data: DashboardData
     var body: some View {
         MetricCard(title: "Oddana krew", value: DashboardFormatting.number(data.totalBloodLiters),
-                   unit: "l", icon: "drop", size: .compact)
+                   unit: "l", icon: "drop", tint: Color("AccentColor"), size: .compact)
     }
 }
 
@@ -248,7 +266,7 @@ struct BloodTypeCard: View {
     let data: DashboardData
     var body: some View {
         MetricCard(title: "Grupa krwi", value: data.bloodType,
-                   icon: "heart.text.square", size: .compact)
+                   icon: "heart.text.square", tint: Color("AccentColor"), size: .compact)
     }
 }
 
@@ -256,7 +274,7 @@ struct VisitCountCard: View {
     let data: DashboardData
     var body: some View {
         MetricCard(title: "Wizyty", value: DashboardFormatting.number(Double(data.visitCount), digits: 0),
-                   icon: "calendar", size: .compact)
+                   icon: "calendar", tint: Color("AccentColor"), size: .compact)
     }
 }
 
@@ -265,7 +283,7 @@ struct AwardProgressCard: View {
     var body: some View {
         MetricCard(title: "Do \(DashboardFormatting.number(data.awardThresholdLiters)) litrów",
                    value: DashboardFormatting.number(data.awardProgress * 100),
-                   unit: "%", icon: "medal", size: .compact)
+                   unit: "%", icon: "medal", tint: Color("AccentColor"), size: .compact)
     }
 }
 
@@ -277,7 +295,8 @@ struct DonorCardShortcut: View {
         Button(action: action) {
             AtmosphericGlassCard(cornerRadius: AppTheme.compactRadius, padding: AppSpacing.card) {
                 VStack(alignment: .leading, spacing: AppSpacing.tiny) {
-                    CardHeader(title: "Legitymacja HDK", icon: "creditcard", showsChevron: true)
+                    CardHeader(title: "Legitymacja HDK", icon: "creditcard",
+                               tint: Color("AccentColor"), showsChevron: true)
                     Text("Twój dokument krwiodawcy")
                         .font(AppTypography.supporting)
                         .foregroundStyle(Color("TextSecondary"))
@@ -334,7 +353,7 @@ struct DonorCardSheet: View {
                 HStack(spacing: AppSpacing.small) {
                     Image(systemName: "creditcard")
                         .font(.title2.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color("AccentColor"))
                         .accessibilityHidden(true)
                     Text("Legitymacja HDK")
                         .font(AppTypography.sectionTitle)
@@ -357,7 +376,8 @@ struct DonorCardSheet: View {
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
         }
-        .background { AtmosphericBackground(showsAccentGlow: false) }
+        .foregroundStyle(Color("TextPrimary"))
+        .tint(Color("AccentColor"))
     }
 }
 
@@ -393,9 +413,9 @@ struct DonorCardPreview: View {
             .accessibilityHint("Obraca legitymację na drugą stronę")
 
             HStack(spacing: 7) {
-                Circle().fill(showsBack ? Color("ProgressInactive") : Color.accentColor)
+                Circle().fill(showsBack ? Color("ProgressInactive") : Color("AccentColor"))
                     .frame(width: 7, height: 7)
-                Circle().fill(showsBack ? Color.accentColor : Color("ProgressInactive"))
+                Circle().fill(showsBack ? Color("AccentColor") : Color("ProgressInactive"))
                     .frame(width: 7, height: 7)
             }
             .accessibilityHidden(true)
@@ -519,10 +539,10 @@ private struct DonorCardSurface: ViewModifier {
             .background {
                 ZStack {
                     // Spód karty przesunięty o 1 pt tworzy widoczną grubość.
-                    shape.fill(Color.accentColor)
+                    shape.fill(Color("AccentColor"))
                         .overlay { shape.fill(.black.opacity(0.18)) }
                         .offset(y: 1)
-                    shape.fill(Color.accentColor)
+                    shape.fill(Color("AccentColor"))
                         .overlay {
                             LinearGradient(colors: [.white.opacity(0.12), .clear, .black.opacity(0.18)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -610,4 +630,3 @@ private struct DonorCardSurface: ViewModifier {
 #Preview("Podgląd legitymacji HDK") {
     DonorCardSheet(data: .mock, bloodType: "B RhD+")
 }
-

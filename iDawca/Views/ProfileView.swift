@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 struct ProfileView: View {
     private let profile = ProfileData(
@@ -12,33 +11,33 @@ struct ProfileView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 12) {
+                LazyVStack(alignment: .leading, spacing: AppSpacing.section) {
                     ProfileIdentityCard(profile: profile)
                     settingsCard
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .frame(maxWidth: 700)
-                .frame(maxWidth: .infinity)
+                .padding(.horizontal, AppSpacing.screen)
+                .padding(.top, AppSpacing.small)
+                .padding(.bottom, AppSpacing.section)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background { AtmosphericBackground(showsAccentGlow: true) }
+            .tint(Color("AccentColor"))
             .navigationTitle("Profil")
             .navigationBarTitleDisplayMode(.large)
         }
     }
 
     private var settingsCard: some View {
-        VStack(spacing: 0) {
-            destinationRow("Legitymacja HDK", icon: "creditcard")
-            Divider().padding(.leading, 44)
-            destinationRow("Powiadomienia", icon: "bell")
-            Divider().padding(.leading, 44)
-            destinationRow("Prywatność i dane", icon: "shield")
-            Divider().padding(.leading, 44)
-            ProfileSettingsRow(title: "Ostatnia aktualizacja", icon: "arrow.triangle.2.circlepath", value: profile.lastUpdate)
+        AtmosphericGlassCard(cornerRadius: AppTheme.cardRadius, padding: AppSpacing.card) {
+            VStack(spacing: 0) {
+                destinationRow("Legitymacja HDK", icon: "creditcard")
+                Divider().padding(.leading, 24 + AppSpacing.medium)
+                destinationRow("Powiadomienia", icon: "bell")
+                Divider().padding(.leading, 24 + AppSpacing.medium)
+                destinationRow("Prywatność i dane", icon: "shield")
+                Divider().padding(.leading, 24 + AppSpacing.medium)
+                ProfileSettingsRow(title: "Ostatnia aktualizacja", icon: "arrow.triangle.2.circlepath", value: profile.lastUpdate)
+            }
         }
-        .padding(.horizontal, 14)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
     }
 
     private func destinationRow(_ title: String, icon: String) -> some View {
@@ -64,30 +63,30 @@ private struct ProfileIdentityCard: View {
     let profile: ProfileData
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "person")
-                .font(.system(size: 28, weight: .medium))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 64, height: 64)
-                .background(Color.accentColor.opacity(0.14), in: Circle())
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 5) {
-                Text(profile.name)
-                    .font(.title2.bold())
-                    .foregroundStyle(.primary)
-                Text(profile.bloodGroup)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Color.accentColor)
-                Text(profile.donationCenter)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        AtmosphericGlassCard(cornerRadius: AppTheme.cardRadius, padding: AppSpacing.card) {
+            HStack(spacing: AppSpacing.medium) {
+                Image(systemName: "person")
+                    .font(.system(size: 28, weight: .medium))
+                    .foregroundStyle(Color("AccentColor"))
+                    .frame(width: 64, height: 64)
+                    .background(Color("AccentColor").opacity(0.14), in: Circle())
+                    .accessibilityHidden(true)
+    
+                VStack(alignment: .leading, spacing: AppSpacing.tiny) {
+                    Text(profile.name)
+                        .font(AppTypography.sectionTitle)
+                        .foregroundStyle(Color("TextPrimary"))
+                    Text(profile.bloodGroup)
+                        .font(AppTypography.body.weight(.medium))
+                        .foregroundStyle(Color("AccentColor"))
+                    Text(profile.donationCenter)
+                        .font(AppTypography.supporting)
+                        .foregroundStyle(Color("TextSecondary"))
+                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: .combine)
     }
 }
@@ -99,30 +98,30 @@ private struct ProfileSettingsRow: View {
     var showsChevron = false
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: AppSpacing.medium) {
             Image(systemName: icon)
-                .font(.body.weight(.medium))
-                .foregroundStyle(Color.accentColor)
+                .font(AppTypography.body.weight(.medium))
+                .foregroundStyle(Color("AccentColor"))
                 .frame(width: 24)
                 .accessibilityHidden(true)
             Text(title)
-                .font(.body)
-                .foregroundStyle(.primary)
-            Spacer(minLength: 8)
+                .font(AppTypography.body)
+                .foregroundStyle(Color("TextPrimary"))
+            Spacer(minLength: AppSpacing.small)
             if let value {
                 Text(value)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(AppTypography.supporting)
+                    .foregroundStyle(Color("TextSecondary"))
             }
             if showsChevron {
                 Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .font(AppTypography.annotation.weight(.semibold))
+                    .foregroundStyle(Color("TextTertiary"))
                     .accessibilityHidden(true)
             }
         }
-        .padding(.vertical, 14)
-        .frame(minHeight: 56)
+        .padding(.vertical, AppSpacing.medium)
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

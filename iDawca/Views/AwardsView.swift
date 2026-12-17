@@ -6,36 +6,40 @@ struct AwardsView: View {
     private let donatedMilliliters = 5_850
 
     private let badges: [DonationBadge] = [
-        .init(id: "third", title: "Zasłużony Honorowy Dawca Krwi III stopnia", threshold: 6_000, color: Color(red: 0.78, green: 0.48, blue: 0.32)),
-        .init(id: "second", title: "Zasłużony Honorowy Dawca Krwi II stopnia", threshold: 12_000, color: .gray),
-        .init(id: "first", title: "Zasłużony Honorowy Dawca Krwi I stopnia", threshold: 18_000, color: Color(red: 0.78, green: 0.59, blue: 0.12)),
-        .init(id: "national", title: "Honorowy Dawca Krwi – Zasłużony dla Zdrowia Narodu", threshold: 20_000, color: .purple)
+        .init(id: "third", title: "Zasłużony Honorowy Dawca Krwi III stopnia", threshold: 6_000, color: Color("AwardBronze")),
+        .init(id: "second", title: "Zasłużony Honorowy Dawca Krwi II stopnia", threshold: 12_000, color: Color("AwardSilver")),
+        .init(id: "first", title: "Zasłużony Honorowy Dawca Krwi I stopnia", threshold: 18_000, color: Color("AwardGold")),
+        .init(id: "national", title: "Honorowy Dawca Krwi – Zasłużony dla Zdrowia Narodu", threshold: 20_000, color: Color("AwardNational"))
     ]
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Twoja droga honorowego dawcy krwi")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppSpacing.medium) {
+                    Text("Twoja droga honorowego dawcy krwi")
+                        .font(AppTypography.supporting)
+                        .foregroundStyle(Color("TextSecondary"))
 
-                ForEach(badges) { badge in
-                    DonationBadgeCard(badge: badge, donatedMilliliters: donatedMilliliters)
+                    ForEach(badges) { badge in
+                        DonationBadgeCard(badge: badge, donatedMilliliters: donatedMilliliters)
+                    }
+
+                    Text("Osiągnięcie progu ilościowego nie oznacza automatycznego nadania odznaczenia.")
+                        .font(AppTypography.annotation)
+                        .foregroundStyle(Color("TextSecondary"))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-
-                Text("Osiągnięcie progu ilościowego nie oznacza automatycznego nadania odznaczenia.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 700)
+                .padding(.horizontal, AppSpacing.screen)
+                .padding(.top, AppSpacing.small)
+                .padding(.bottom, AppSpacing.section)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: 700)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity)
+            .background { AtmosphericBackground(showsAccentGlow: true) }
+            .navigationTitle("Odznaki")
+            .navigationBarTitleDisplayMode(.large)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle("Odznaki")
-        .navigationBarTitleDisplayMode(.large)
+        .tint(Color("AccentColor"))
     }
 }
 
@@ -75,78 +79,76 @@ private struct DonationBadgeCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "medal")
-                    .font(.system(size: 28, weight: .medium))
-                    .foregroundStyle(badge.color)
-                    .frame(width: 32)
-                    .accessibilityHidden(true)
+        AtmosphericGlassCard(
+            cornerRadius: AppTheme.cardRadius,
+            padding: AppSpacing.card
+        ) {
+            VStack(alignment: .leading, spacing: AppSpacing.medium) {
+                HStack(alignment: .top, spacing: AppSpacing.medium) {
+                    Image(systemName: "medal")
+                        .font(.title2)
+                        .foregroundStyle(badge.color)
+                        .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(badge.title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("Próg: \(liters(badge.threshold)) litrów")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: AppSpacing.tiny) {
+                        CardHeader(title: badge.title, tint: Color("AccentColor"))
+                        Text("Próg: \(liters(badge.threshold)) litrów")
+                            .font(AppTypography.supporting)
+                            .foregroundStyle(Color("TextSecondary"))
+                    }
+                }
+
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        percentageLabel
+                        Spacer(minLength: AppSpacing.small)
+                        volumeLabel
+                    }
+                    VStack(alignment: .leading, spacing: AppSpacing.tiny) {
+                        percentageLabel
+                        volumeLabel
+                    }
+                }
+
+                SegmentedProgressBar(
+                    progress: progress,
+                    segments: 60,
+                    majorEvery: 10,
+                    showsIndicator: false,
+                    accessibilityTitle: "Postęp do odznaczenia"
+                )
+
+                if remaining == 0 {
+                    StatusIndicator(title: remainingText, status: .information)
+                } else {
+                    Text(remainingText)
+                        .font(AppTypography.supporting)
+                        .foregroundStyle(Color("TextSecondary"))
                 }
             }
-
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) {
-                    percentageLabel
-                    Spacer(minLength: 8)
-                    volumeLabel
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    percentageLabel
-                    volumeLabel
-                }
-            }
-
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color(uiColor: .tertiarySystemFill))
-                    Capsule().fill(Color.accentColor)
-                        .frame(width: geometry.size.width * CGFloat(progress))
-                }
-            }
-            .frame(height: 8)
-            .accessibilityHidden(true)
-
-            Text(remainingText)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
     }
 
     private var percentageLabel: some View {
-        Text(percentage)
-            .font(.system(.largeTitle, design: .default, weight: .semibold))
-            .monospacedDigit()
-            .foregroundStyle(.primary)
+        MetricValue(value: percentage, size: .standard)
     }
 
     private var volumeLabel: some View {
         Text("\(liters(donatedMilliliters)) / \(liters(badge.threshold)) l")
-            .font(.subheadline.weight(.medium))
+            .font(AppTypography.supporting.weight(.medium))
             .monospacedDigit()
-            .foregroundStyle(.primary)
+            .foregroundStyle(Color("TextPrimary"))
     }
 }
 
 #Preview("Jasny") {
-    NavigationStack { AwardsView() }
+    AwardsView()
         .preferredColorScheme(.light)
 }
 
 #Preview("Ciemny") {
-    NavigationStack { AwardsView() }
+    AwardsView()
         .preferredColorScheme(.dark)
 }

@@ -10,16 +10,23 @@ struct MetricCard: View {
     var glow: Color? = nil
     var size: MetricValue.Size = .compact
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var minimumContentHeight: CGFloat = 78
+
     var body: some View {
         AtmosphericGlassCard(cornerRadius: AppTheme.compactRadius, glow: glow) {
             VStack(alignment: .leading, spacing: AppSpacing.small) {
                 CardHeader(title: title, icon: icon, tint: tint)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Spacer(minLength: AppSpacing.small)
+                }
                 MetricValue(value: value, unit: unit, size: size)
                 if let subtitle {
                     Text(subtitle).font(AppTypography.supporting)
                         .foregroundStyle(Color("TextSecondary"))
                 }
             }
+            .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? nil : minimumContentHeight, alignment: .topLeading)
         }
         .accessibilityElement(children: .combine)
     }

@@ -2,6 +2,7 @@ import SwiftUI
 import Foundation
 
 struct VisitsView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedYear: Int? = nil
     @State private var expandedVisits: Set<String> = []
 
@@ -18,10 +19,10 @@ struct VisitsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 20) {
+                LazyVStack(alignment: .leading, spacing: AppSpacing.section) {
                     Text("Historia wizyt w RCKiK Poznań")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .font(AppTypography.supporting)
+                        .foregroundStyle(Color("TextSecondary"))
 
                     yearFilter
 
@@ -29,11 +30,12 @@ struct VisitsView: View {
                         yearSection(year)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 20)
+                .padding(.horizontal, AppSpacing.screen)
+                .padding(.top, AppSpacing.small)
+                .padding(.bottom, AppSpacing.section)
             }
-            .background(Color(uiColor: .systemBackground))
+            .background { AtmosphericBackground(showsAccentGlow: true) }
+            .tint(Color("AccentColor"))
             .navigationTitle("Wizyty")
             .navigationBarTitleDisplayMode(.large)
         }
@@ -41,7 +43,7 @@ struct VisitsView: View {
 
     private var yearFilter: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 4) {
+            HStack(spacing: AppSpacing.tiny) {
                 filterButton("Wszystkie", year: nil)
                 ForEach(years, id: \.self) { year in
                     filterButton(String(year), year: year)
@@ -56,20 +58,24 @@ struct VisitsView: View {
         let isSelected = selectedYear == year
 
         return Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(reduceMotion ? nil : AppTheme.standardAnimation) {
                 selectedYear = year
                 expandedVisits.removeAll()
             }
         } label: {
             Text(title)
-                .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                .padding(.horizontal, 16)
+                .font(AppTypography.supporting.weight(isSelected ? .semibold : .regular))
+                .foregroundStyle(isSelected ? Color("AccentColor") : Color("TextSecondary"))
+                .padding(.horizontal, AppSpacing.screen)
                 .frame(minHeight: 44)
                 .background {
                     if isSelected {
                         Capsule()
-                            .fill(Color(uiColor: .secondarySystemFill))
+                            .fill(Color("SurfaceElevated"))
+                            .overlay {
+                                Capsule()
+                                    .strokeBorder(Color("AccentColor"), lineWidth: AppTheme.borderWidth)
+                            }
                     }
                 }
                 .contentShape(Capsule())
@@ -81,21 +87,26 @@ struct VisitsView: View {
     private func yearSection(_ year: Int) -> some View {
         let items = visits.filter { $0.year == year }.sorted { $0.id > $1.id }
 
-        return VStack(alignment: .leading, spacing: 12) {
-            Text(String(year))
-                .font(.title2.weight(.semibold))
+        return VStack(alignment: .leading, spacing: AppSpacing.medium) {
+            SectionHeader(title: String(year), subtitle: nil, actionTitle: nil, action: nil)
                 .accessibilityAddTraits(.isHeader)
 
-            VStack(spacing: 0) {
-                ForEach(items) { visit in
-                    visitRow(visit)
-                    if visit.id != items.last?.id {
-                        Divider()
-                            .padding(.horizontal, 16)
+            AtmosphericGlassCard(
+                cornerRadius: AppTheme.cardRadius,
+                padding: AppSpacing.card,
+                glow: nil
+            ) {
+                VStack(spacing: 0) {
+                    ForEach(items) { visit in
+                        visitRow(visit)
+                        if visit.id != items.last?.id {
+                            Rectangle()
+                                .fill(Color("GlassBorder"))
+                                .frame(height: AppTheme.borderWidth)
+                        }
                     }
                 }
             }
-            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
         }
     }
 
@@ -106,7 +117,7 @@ struct VisitsView: View {
             isExpanded: Binding(
                 get: { expandedVisits.contains(visit.id) },
                 set: { value in
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                    withAnimation(reduceMotion ? nil : AppTheme.standardAnimation) {
                         if value {
                             expandedVisits.insert(visit.id)
                         } else {
@@ -116,40 +127,54 @@ struct VisitsView: View {
                 }
             )
         ) {
-            VStack(alignment: .leading, spacing: 8) {
-                Divider()
-                LabeledContent("Data wizyty", value: visit.title)
-                LabeledContent("Centrum", value: "RCKiK Poznań")
+            VStack(alignment: .leading, spacing: AppSpacing.small) {
+                Rectangle()
+                    .fill(Color("GlassBorder"))
+                    .frame(height: AppTheme.borderWidth)
+                LabeledContent {
+                    Text(visit.title)
+                        .foregroundStyle(Color("TextPrimary"))
+                } label: {
+                    Text("Data wizyty")
+                        .foregroundStyle(Color("TextSecondary"))
+                }
+                LabeledContent {
+                    Text("RCKiK Poznań")
+                        .foregroundStyle(Color("TextPrimary"))
+                } label: {
+                    Text("Centrum")
+                        .foregroundStyle(Color("TextSecondary"))
+                }
                 Text("Brak dodatkowych danych wizyty.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .font(AppTypography.annotation)
+                    .foregroundStyle(Color("TextSecondary"))
             }
-            .font(.subheadline)
-            .padding(.top, 8)
+            .font(AppTypography.supporting)
+            .foregroundStyle(Color("TextPrimary"))
+            .padding(.top, AppSpacing.small)
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: AppSpacing.medium) {
                 Image(systemName: "calendar")
                     .font(.title3)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color("AccentColor"))
                     .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: AppSpacing.tiny) {
                     Text(visit.title)
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(.primary)
+                        .font(AppTypography.body.weight(.medium))
+                        .foregroundStyle(Color("TextPrimary"))
                     Text("Wizyta w RCKiK")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .font(AppTypography.supporting)
+                        .foregroundStyle(Color("TextSecondary"))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(minHeight: 52, alignment: .leading)
+            .frame(minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
         }
-        .tint(Color.secondary)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .tint(Color("AccentColor"))
+        .padding(.vertical, AppSpacing.small)
         .accessibilityValue(expanded ? "Rozwinięta" : "Zwinięta")
     }
 }

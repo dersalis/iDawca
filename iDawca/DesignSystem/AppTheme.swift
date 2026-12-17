@@ -4,8 +4,11 @@ import SwiftUI
 enum AppTheme {
     static let cardRadius: CGFloat = 24
     static let compactRadius: CGFloat = 22
-    static let borderWidth: CGFloat = 0.5
-    static let highlightOpacity = 0.08
-    static let accentGlowOpacity = 0.12
+    // Cienka krawędź ogranicza efekt obrysowanego panelu.
+    static let borderWidth: CGFloat = 0.35
+    // Rozproszony refleks satynowego szkła.
+    static let highlightOpacity = 0.16
+    // Stonowany refleks koloru marki.
+    static let accentGlowOpacity = 0.10
     static let standardAnimation = Animation.easeInOut(duration: 0.25)
 }
